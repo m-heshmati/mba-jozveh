@@ -1,0 +1,11 @@
+{
+  "name": "mba-jozveh-report-bot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "deploy": "tgcloud push",
+    "list": "tgcloud run tasks/owner \"{ action: 'list' }\""
+  },
+  "devDependencies": { "@tgcloud/cli": "^0.3.0" }
+}

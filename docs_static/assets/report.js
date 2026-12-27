@@ -1,7 +1,7 @@
 /* دکمه‌ی «گزارش اشتباه» در همه‌ی صفحه‌ها: پیام آماده می‌سازد (صفحه، بخش، جمله‌ی انتخاب‌شده، لینک) و خواننده خودش می‌فرستد. */
 (function () {
-  // راه ارتباطی عمومی؛ تا وقتی خالی است فقط «کپی» نشان داده می‌شود. مثال: telegram: 'username'
-  var CONTACT = { telegram: '' };
+  // نام کاربری ربات گزارش (کدش در bot/)؛ تا وقتی خالی است فقط «کپی» نشان داده می‌شود.
+  var BOT = '';
   var isSrc = /resources\.html/.test(location.pathname);
   var btn, box, sel = '', sec = null;
   function picked() { return String(window.getSelection ? getSelection() : '').replace(/\s+/g, ' ').trim().slice(0, 300); }
@@ -21,6 +21,13 @@
     l.push(location.href.split('#')[0] + (sec ? '#' + sec.id : ''));
     return l.join('\n');
   }
+  // جای صفحه برای ربات؛ تلگرام در start فقط ۶۴ حرف لاتین، عدد، _ و - می‌پذیرد
+  function place() {
+    var m = location.pathname.match(/(?:(decision|theory|marketing|strategic)\/)?([a-z0-9]+)\.html$/);
+    var p = [box.querySelector('input[name=rk]:checked').value, m && m[1] || 'site', m ? m[2] : 'index'].join('-');
+    var full = sec ? p + '-' + sec.id : p;
+    return /^[\w-]{1,64}$/.test(full) ? full : p;
+  }
   function copy(t) {
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
     var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select();
@@ -37,12 +44,20 @@
     box.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); e.stopPropagation(); });
     var st = box.querySelector('.st'), acts = box.querySelector('.acts');
     function add(label, fn, cls) { var b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.onclick = fn; acts.appendChild(b); }
-    if (CONTACT.telegram) add('فرستادن در تلگرام', function () {
-      window.open('https://t.me/' + CONTACT.telegram + '?text=' + encodeURIComponent(message()), '_blank', 'noopener');
-      st.textContent = 'تلگرام باز شد؛ پیام را آن‌جا بفرست.';
+    if (BOT) add('فرستادن با ربات تلگرام', function () {
+      var q = place(), written = !!box.querySelector('textarea').value.trim() || !!sel;
+      function go(copied) {
+        // tg:// برنامه‌ی تلگرام را مستقیم باز می‌کند، حتی جایی که t.me باز نمی‌شود
+        location.href = 'tg://resolve?domain=' + BOT + '&start=' + q;
+        st.textContent = 'در تلگرام Start را بزن' + (!written ? ' و توضیح را بنویس. ' : copied ? '، بعد پیام را بچسبان (کپی شده) و بفرست. ' : '؛ پیام کپی نشد، توضیح را همان‌جا بنویس. ');
+        var a = document.createElement('a'); a.href = 'https://t.me/' + BOT + '?start=' + q; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'تلگرام باز نشد؟';
+        st.appendChild(a);
+      }
+      if (!written) return go(false);
+      copy(message()).then(function () { go(true); }, function () { go(false); });
     });
     add('کپی پیام', function () { copy(message()).then(function () {
-      st.textContent = CONTACT.telegram ? 'کپی شد.' : 'کپی شد. حالا در گروه کلاس بفرست.'; }, function () { st.textContent = 'کپی نشد؛ متن را دستی بردار: ' + message(); }); }, CONTACT.telegram ? 'x' : '');
+      st.textContent = BOT ? 'کپی شد.' : 'کپی شد. حالا در گروه کلاس بفرست.'; }, function () { st.textContent = 'کپی نشد؛ متن را دستی بردار: ' + message(); }); }, BOT ? 'x' : '');
     if (navigator.share) add('اشتراک‌گذاری', function () { navigator.share({ text: message() }).catch(function () {}); }, 'x');
     function kindChanged() { var src = box.querySelector('input[name=rk]:checked').value === 'src';
       box.querySelector('textarea').placeholder = src ? 'چه منبعی داری و مال کدام درس است؟' : 'چه چیزی اشتباه است و درستش چیست؟'; }
