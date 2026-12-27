@@ -46,3 +46,9 @@ a.cn:hover{color:#7c5cd6}
 #vp .msg{padding:10px 14px;font-size:13.5px;line-height:1.9}
 #vp .files{max-height:40vh;overflow:auto}
 #vp .files button{display:block;width:95%;text-align:right;background:#333}
+/* link to a section of the same course (checklists, professor's points) and unclear-audio links */
+a.sec{white-space:normal;font-size:.85em;background:#eef4ff;border:1px solid #cfdcf5;border-radius:8px;padding:0 7px;text-decoration:none;display:inline-block;margin:1px 2px}
+[data-md-color-scheme="slate"] a.sec{background:#232c42;border-color:#3a4a70}
+a.ts.q{color:#b45309;background:#fff4e0;border:1px solid #f1d6a5;border-radius:6px;padding:0 5px}
+[data-md-color-scheme="slate"] a.ts.q{color:#ffc46b;background:#3a2f1c;border-color:#66512b}
+a.sec,a.ts{unicode-bidi:isolate}

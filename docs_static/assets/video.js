@@ -2,26 +2,27 @@
 (function () {
   var FA = '۰۱۲۳۴۵۶۷۸۹';
   function fa(n) { return String(n).replace(/\d/g, function (d) { return FA[d]; }); }
+  function latin(f) { return f.replace(/[۰-۹]/g, function (d) { return FA.indexOf(d); }); }
   function hms(t) { var h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
     return fa((h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0')); }
   // الگوی پیدا کردن فایل هر جلسه در پوشه‌ی ویدیوها
   var COURSES = {
     decision: { name: 'تصمیم‌گیری برای مدیران', match: function (s, f) {
-      f = f.toLowerCase();
+      f = latin(f).toLowerCase();
       if (s === 1) return /dm\s*1-1\b/.test(f);
       return new RegExp('dm\\s*' + s + '(?![\\d-])').test(f);
     } },
     theory: { name: 'نظریه‌های سازمان و مدیریت', match: function (s, f) {
       // جلسه‌ی ۷ در سامانه نیست؛ از جلسه‌ی ۸ به بعد شماره‌ی فایل با شماره‌ی جلسه یکی است
-      var n = s >= 8 ? s : s - 1;
-      return new RegExp('_' + n + '\\.[a-z0-9]+$', 'i').test(f) || new RegExp('جلسه\\s*0?' + s + '(?!\\d)').test(f);
+      var n = s >= 8 ? s : s - 1, g = latin(f);
+      return new RegExp('_' + n + '\\.[a-z0-9]+$', 'i').test(g) || new RegExp('جلسه\\s*0?' + s + '(?!\\d)').test(g);
     } },
     marketing: { name: 'مدیریت بازاریابی', match: function (s, f) {
-      var g = f.replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); });
-      return new RegExp('جلسه\\s*0?' + s + '(?!\\d)').test(g) || (s === 1 && /_0\.[a-z0-9]+$/i.test(f));
+      var g = latin(f);
+      return new RegExp('جلسه\\s*0?' + s + '(?!\\d)').test(g) || new RegExp('_' + (s - 1) + '\\.[a-z0-9]+$', 'i').test(g);
     } },
     strategic: { name: 'مدیریت استراتژیک', match: function (s, f) {
-      var g = f.replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); });
+      var g = latin(f);
       return new RegExp('_' + (s - 1) + '\\.[a-z0-9]+$', 'i').test(f) || new RegExp('جلسه\\s*0?' + s + '(?!\\d)').test(g);
     } }
   };
