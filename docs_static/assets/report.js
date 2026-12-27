@@ -1,7 +1,7 @@
 /* دکمه‌ی «گزارش اشتباه» در همه‌ی صفحه‌ها: پیام آماده می‌سازد (صفحه، بخش، جمله‌ی انتخاب‌شده، لینک) و خواننده خودش می‌فرستد. */
 (function () {
-  // نام کاربری ربات گزارش (کدش در bot/)؛ تا وقتی خالی است فقط «کپی» نشان داده می‌شود.
-  var BOT = '';
+  // نام کاربری ربات گزارش (کدش در bot/)؛ اگر خالی باشد فقط «کپی» نشان داده می‌شود.
+  var BOT = 'MBA_Jozveh_AssistantBot';
   var isSrc = /resources\.html/.test(location.pathname);
   var btn, box, sel = '', sec = null;
   function picked() { return String(window.getSelection ? getSelection() : '').replace(/\s+/g, ' ').trim().slice(0, 300); }
