@@ -1,7 +1,7 @@
 """Build docs/ from src/<course>/ (session notes) for MkDocs.
 Run:  python3 tools/build.py && mkdocs build
 """
-import os, re, shutil, sys, html
+import json, os, re, shutil, sys, html
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import importlib
@@ -20,6 +20,9 @@ CFG = {
 _m = importlib.import_module(CFG['mod']); CONCEPTS, SESS = _m.C, _m.SESS
 SRC = os.path.join(ROOT, 'src', COURSE)
 DOCS = os.path.join(ROOT, 'docs')
+with open(os.path.join(ROOT, 'tools', 'video_info.json')) as f: VID = json.load(f)   # length (s) and size of every class video, from ffprobe
+missing = [n for n in SESS if str(n) not in VID[COURSE]]
+if missing: raise SystemExit(f'{COURSE}: add sessions {missing} to tools/video_info.json')
 OUT = os.path.join(DOCS, COURSE)
 FA = '۰۱۲۳۴۵۶۷۸۹'
 def fa(n): return ''.join(FA[int(c)] if c.isdigit() else c for c in str(n))
@@ -123,6 +126,22 @@ def concept_links(line, sess, used):
 if '--clean' in sys.argv or not os.path.exists(DOCS):
     if os.path.exists(DOCS): shutil.rmtree(DOCS)
     shutil.copytree(os.path.join(ROOT, 'docs_static'), DOCS)
+    # class videos: lengths go into video.js (it recognises a file by its length), the table into guide.md
+    def fill(name, mark, text):
+        path = os.path.join(DOCS, name)
+        with open(path, encoding='utf-8') as f: t = f.read()
+        if t.count(mark) != 1: raise SystemExit(f'{name}: {mark} not found')
+        with open(path, 'w', encoding='utf-8') as f: f.write(t.replace(mark, text))
+    fill('assets/video.js', '/*DUR*/{}', json.dumps({c: {n: v['sec'] for n, v in ss.items()} for c, ss in VID.items()}))
+    def cell(v):
+        if not v: return '–'
+        t = round(v['sec'])
+        return fa(f'{t//3600}:{t//60%60:02d}:{t%60:02d}') + f"، {fa(round(v['bytes'] / 1e6))} مگ"
+    names = [('decision', 'تصمیم‌گیری'), ('theory', 'نظریه‌ها'), ('marketing', 'بازاریابی'), ('strategic', 'استراتژیک')]
+    table = ['| جلسه | ' + ' | '.join(n for _, n in names) + ' |', '|---' * 5 + '|']
+    for n in range(1, 1 + max(len(ss) for ss in VID.values())):
+        table.append(f'| {fa(n)} | ' + ' | '.join(cell(VID[c].get(str(n))) for c, _ in names) + ' |')
+    fill('guide.md', '<!--VIDEOTABLE-->', '\n'.join(table))
 if os.path.exists(OUT): shutil.rmtree(OUT)
 os.makedirs(OUT)
 shutil.copytree(os.path.join(SRC, 'img'), os.path.join(OUT, 'img'))
@@ -202,22 +221,23 @@ for s, star, block in review:
     if block: rv += ['### ✅ چک‌لیست', '', block, '']
 open(os.path.join(OUT, 'review.md'), 'w', encoding='utf-8').write('\n'.join(rv))
 
-# ---------- course info ----------
-info = open(os.path.join(SRC, 'info.md'), encoding='utf-8').read()
-info = re.sub(r'^</?div dir="rtl">\s*$', '', info, flags=re.M)
+# ---------- course info + resources ----------
 # «{s2 ۶۹:۳۸}» -> link to session 2 + play the video there; «{s2}» -> link to the session
 def info_ref(m):
     s_, tm = en(m.group(1)), (m.group(2) or '').strip()
-    if s_ not in SESS: raise SystemExit(f'{COURSE} info: no session {s_}')
+    if s_ not in SESS: raise SystemExit(f'{COURSE} info/resources: no session {s_}')
     times = re.split(r'\s*،\s*', tm) if tm else []
     return f'[جلسه‌ی {fa(s_)}](s{s_:02d}.md)' + ''.join(' ' + ts_link(x, s_) for x in times)
 # a bare [؟] in a line that names a session and a time opens the video there too
 def info_unclear(ln):
     m = re.search(r'\{s(' + P + r'+) (' + TIME.pattern + r')', ln)
     return ln.replace('[؟]', ts_link(m.group(2), en(m.group(1)), '[؟]', 'ts q')) if m else ln
-info = '\n'.join(info_unclear(l) for l in info.split('\n'))
-info = re.sub(r'\{s(' + P + r'+)([^}]*)\}', info_ref, info)
-open(os.path.join(OUT, 'info.md'), 'w', encoding='utf-8').write(info)
+for page in ('info.md', 'resources.md'):
+    t = open(os.path.join(SRC, page), encoding='utf-8').read()
+    t = re.sub(r'^</?div dir="rtl">\s*$', '', t, flags=re.M)
+    t = '\n'.join(info_unclear(l) for l in t.split('\n'))
+    t = re.sub(r'\{s(' + P + r'+)([^}]*)\}', info_ref, t)
+    open(os.path.join(OUT, page), 'w', encoding='utf-8').write(t)
 rows = []
 for s_, t_ in SESS.items():
     cs = '، '.join(f'[{c[1]}](concepts.md#{c[0]})' for c in CONCEPTS if c[4] == s_)
