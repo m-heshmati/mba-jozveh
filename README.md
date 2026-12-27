@@ -1,6 +1,6 @@
 # جزوه‌های MBA (ترم ۱)
 
-سایت: https://mammalii.github.io/mba-jozveh/
+سایت: https://m-heshmati.github.io/mba-jozveh/
 
 - `src/<course>/` متن جزوه‌ی هر جلسه، ابزارهای تعاملی و تصویرها
 - `tools/build.py` ساخت صفحه‌ها (لینک زمان‌ها به ویدیو، لینک مفهوم‌ها، واژه‌نامه، مرور امتحان، حذف اسم هم‌کلاسی‌ها)
