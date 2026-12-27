@@ -102,4 +102,4 @@ markdown_extensions:
       permalink: false
       toc_depth: 3
 extra_css: [assets/extra.css]
-extra_javascript: [assets/video.js, assets/report.js]
+extra_javascript: [assets/video.js, assets/report.js, assets/count.js]
