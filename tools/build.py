@@ -25,26 +25,41 @@ FA = '۰۱۲۳۴۵۶۷۸۹'
 def fa(n): return ''.join(FA[int(c)] if c.isdigit() else c for c in str(n))
 def en(s): return int(''.join(str(FA.index(c)) if c in FA else c for c in s))
 P = '[۰-۹0-9]'
-TIME = re.compile(rf'(?<![۰-۹0-9:/]){P}{{1,2}}:{P}{{2}}(?::{P}{{2}})?(?![۰-۹0-9:])')
+TIME = re.compile(rf'(?<![۰-۹0-9:/]){P}{{1,3}}:{P}{{2}}(?::{P}{{2}})?(?![۰-۹0-9:])')
 
-# classmates' names are already removed from src/ (replaced by «دانشجوی الف/ب…»)
-def anonymize(t): return t
+# src/ is already free of classmates' names (neutral wording, or «الکس/سارا» where an example needs a name)
 
 def secs(s):
     p = [en(x) for x in s.split(':')]
     return p[0]*3600+p[1]*60+p[2] if len(p) == 3 else p[0]*60+p[1]
 
-def ts_link(s, sess):
-    return f'<a class="ts" data-c="{COURSE}" data-s="{sess}" data-t="{secs(s)}" title="پخش ویدیوی کلاس از همین لحظه">{s}</a>'
+def ts_link(s, sess, label=None, cls='ts'):
+    return f'<a class="{cls}" data-c="{COURSE}" data-s="{sess}" data-t="{secs(s)}" title="پخش ویدیوی کلاس از همین لحظه">{label or s}</a>'
 
 def link_times(text, sess):
     return TIME.sub(lambda m: ts_link(m.group(0), sess), text)
 
 # split a line into protected (links/html/code) and plain parts
-PROT = re.compile(r'(!?\[[^\]]*\]\([^)]*\)|<[^>]+>|`[^`]*`|https?://\S+)')
+PROT = re.compile(r'(<a [^>]*>.*?</a>|!?\[[^\]]*\]\([^)]*\)|<[^>]+>|`[^`]*`|https?://\S+)')
 def map_plain(line, fn):
     parts = PROT.split(line)
     return ''.join(p if i % 2 else fn(p) for i, p in enumerate(parts))
+
+# unclear audio: «[؟ ۱۲:۳۴]» or a bare «[؟]» / «[؟ note]» next to a time -> link that plays the video there
+UNCLEAR = re.compile(r'\[؟([^\]]*)\](?!\()')
+def unclear_links(line, sess):
+    if 'راهنمای خواندن' in line: return line
+    times = [(m.start(), m.group(0)) for m in TIME.finditer(line)]
+    def fn(m):
+        note = m.group(1).strip()
+        own = TIME.search(note)
+        if own: tm = own.group(0); label = f'؟ {note}'
+        else:
+            if not times: raise SystemExit(f'{COURSE} s{sess}: [؟] without a time: {line[:120]}')
+            tm = min(times, key=lambda x: abs(x[0] - m.start()))[1]
+            label = '؟ ' + (note + ' ' if note else '') + tm
+        return ts_link(tm, sess, f'[{label}]', 'ts q')
+    return UNCLEAR.sub(fn, line)
 
 def heading_id(sess, n): return f's{sess}-h{n}'
 
@@ -67,24 +82,42 @@ for cid, title, eng, aliases, s, hsub, page, d in CONCEPTS:
     tm = TIME.search(txt)
     target[cid] = (s, heading_id(s, n), secs(tm.group(0)) if tm else None, re.sub(r'\s*\([^()]*\)|⭐|\s+$', '', txt).strip())
 
+# «{→ part of a heading}» (several: «{→ a ;; b}») -> link to that section of the same session
+MARK = re.compile(r'\{→ ([^}]+)\}')
+def strip_heading(txt):
+    return re.sub(r'\s+', ' ', re.sub(r'\([^()]*\)|[⭐*`]', '', txt)).strip(' :')
+def section_links(line, sess):
+    def one(sub):
+        hit = [h for h in heads[sess] if sub in h[2]]
+        if not hit: raise SystemExit(f'{COURSE} s{sess}: section not found: {sub}')
+        n, _, txt = hit[0]
+        full = strip_heading(txt)
+        num = re.match(r'(' + P + r'+(?:-' + P + r'+)*)\. ', full)
+        label = 'بخش ' + num.group(1) if num else (full if len(full) < 42 else full[:40].rsplit(' ', 1)[0] + '…')
+        tm = TIME.search(txt)
+        return (f'<a class="sec" href="#{heading_id(sess, n)}" title="{html.escape(full, quote=True)}">📍 {label}</a>'
+                + (' ' + ts_link(tm.group(0), sess) if tm else ''))
+    return MARK.sub(lambda m: ' '.join(one(x.strip()) for x in m.group(1).split(';;')), line)
+
 alias_list = sorted([(a, c[0]) for c in CONCEPTS for a in c[3]], key=lambda x: -len(x[0]))
 CDEF = {c[0]: c for c in CONCEPTS}
 mentions = {c[0]: set() for c in CONCEPTS}
 
 def concept_links(line, sess, used):
-    def fn(txt):
-        for a, cid in alias_list:
-            if cid in used: continue
-            pat = re.compile(r'(?<![\w‌])' + re.escape(a) + r'(?![\w‌])')
+    for a, cid in alias_list:
+        if cid in used: continue
+        pat = re.compile(r'(?<![\w‌])' + re.escape(a) + r'(?![\w‌])')
+        ts_, hid, _, _ = target[cid]
+        href = (f's{ts_:02d}.html' if ts_ != sess else '') + '#' + hid
+        tip = html.escape(CDEF[cid][7], quote=True)
+        def fn(txt):
+            if cid in used: return txt
             m = pat.search(txt)
-            if not m: continue
-            ts_, hid, _, _ = target[cid]
-            href = (f's{ts_:02d}.md' if ts_ != sess else '') + '#' + hid
-            tip = html.escape(CDEF[cid][7], quote=True)
-            txt = txt[:m.start()] + f'<a class="cn" href="{href}" title="{tip}">{m.group(0)}</a>' + txt[m.end():]
+            if not m: return txt
             used.add(cid); mentions[cid].add(sess)
-        return txt
-    return map_plain(line, fn)
+            return txt[:m.start()] + f'<a class="cn" href="{href}" title="{tip}">{m.group(0)}</a>' + txt[m.end():]
+        line = map_plain(line, fn)   # re-split each time, so a new link's own text/title is never touched
+    return line
 
 # ---------- pass 2: write session pages ----------
 if '--clean' in sys.argv or not os.path.exists(DOCS):
@@ -96,7 +129,7 @@ shutil.copytree(os.path.join(SRC, 'img'), os.path.join(OUT, 'img'))
 
 review = []
 for s in SESS:
-    t = anonymize(load(s))
+    t = load(s)
     t = re.sub(r'^</?div dir="rtl">\s*$', '', t, flags=re.M)
     lines = t.split('\n'); out = []; used = set(); hn = -1; in_html = 0; section = ''
     for ln in lines:
@@ -116,10 +149,11 @@ for s in SESS:
         if '<!--' in ln and re.search(r'<!--[A-Z0-9]+-->', ln):
             ph = re.search(r'<!--([A-Z0-9]+)-->', ln).group(1)
             f = os.path.join(SRC, ph.lower() + '.html')
-            out.append(anonymize(open(f, encoding='utf-8').read()) if os.path.exists(f) else ln); continue
+            out.append(open(f, encoding='utf-8').read() if os.path.exists(f) else ln); continue
         if ln.startswith('!['): out.append(ln); continue
-        x = map_plain(ln, lambda p: link_times(p, s))
-        if not section.startswith(('📖', '🔗', 'خلاصه')):
+        x = section_links(unclear_links(ln, s), s)
+        x = map_plain(x, lambda p: link_times(p, s))
+        if not section.startswith(('📖', '🔗', '✅', '⭐', '📌', 'خلاصه')):
             x = concept_links(x, s, used)
         out.append(x)
     body = '\n'.join(out)
@@ -127,11 +161,14 @@ for s in SESS:
     taught = [c for c in CONCEPTS if c[4] == s]
     if taught:
         box = '<div class="cbox">📚 <b>مفاهیمی که اولین بار در این جلسه درس داده شد:</b> ' + '، '.join(
-            f'<a href="#{target[c[0]][1]}">{c[1]}</a>' for c in taught) + ' · <a href="concepts.md">واژه‌نامه‌ی کامل</a></div>'
+            f'<a href="#{target[c[0]][1]}">{c[1]}</a>' for c in taught) + ' · <a href="concepts.html">واژه‌نامه‌ی کامل</a></div>'
         body = body.replace('\n## ', '\n' + box + '\n\n## ', 1)
     # collect exam checklist
-    mm = re.search(r'\n## ✅[^\n]*\n(.*?)(?=\n## |\Z)', body, re.S)
-    if mm: review.append((s, mm.group(1).strip()))
+    def grab(icon):
+        mm = re.search(r'\n## ' + icon + r'[^\n]*\n(.*?)(?=\n## |\Z)', body, re.S)
+        if not mm: return ''
+        return re.sub(r'href="#', f'href="s{s:02d}.html#', re.sub(r'^---\s*$', '', mm.group(1), flags=re.M).strip())
+    review.append((s, grab('⭐'), grab('✅')))
     open(os.path.join(OUT, f's{s:02d}.md'), 'w', encoding='utf-8').write(body + '\n')
 
 # ---------- concepts page ----------
@@ -140,6 +177,7 @@ cp = ['# واژه‌نامه‌ی مفاهیم', '',
       '> در متن جزوه‌ها هم هر جا اسم این مفهوم‌ها آمده (با خط‌چین بنفش)، روی آن بزنی به همان بخش تدریس می‌روی؛ اگر موس را نگه داری، تعریف کوتاهش را می‌بینی.', '']
 for sess in SESS:
     cs = [c for c in CONCEPTS if c[4] == sess]
+    if not cs: continue
     cp.append(f'## جلسه‌ی {fa(sess)}: {SESS[sess]} {{#c-s{sess}}}'); cp.append('')
     for cid, title, eng, aliases, s, hsub, page, d in cs:
         ts_, hid, tsec, htxt = target[cid]
@@ -155,14 +193,30 @@ open(os.path.join(OUT, 'concepts.md'), 'w', encoding='utf-8').write('\n'.join(cp
 
 # ---------- exam review page ----------
 rv = ['# مرور برای امتحان', '',
-      'همه‌ی چک‌لیست‌های «✅ برای امتحان» جلسه‌ها، یک‌جا. ' + CFG['review_note'] + '', '']
-for s, block in review:
-    rv.append(f'## جلسه‌ی {fa(s)}: {SESS[s]}'); rv.append(''); rv.append(f'[برو به جزوه‌ی جلسه‌ی {fa(s)}](s{s:02d}.md)'); rv.append(''); rv.append(block); rv.append('')
+      'از هر جلسه دو چیز این‌جاست: **⭐ از زبان استاد** یعنی چیزهایی که خود استاد گفت مهم یا امتحانی است، و **✅ چک‌لیست** که پیشنهاد این جزوه برای مرور است. روی 📍 بزن تا به **همان بخش جزوه** بروی و روی ▶ تا ویدیوی کلاس از همان لحظه پخش شود.', '',
+      CFG['review_note'], '']
+for s, star, block in review:
+    if not (star or block): continue
+    rv.append(f'## جلسه‌ی {fa(s)}: {SESS[s]}'); rv.append(''); rv.append(f'[برو به جزوه‌ی جلسه‌ی {fa(s)}](s{s:02d}.md)'); rv.append('')
+    if star: rv += ['### ⭐ از زبان استاد', '', star, '']
+    if block: rv += ['### ✅ چک‌لیست', '', block, '']
 open(os.path.join(OUT, 'review.md'), 'w', encoding='utf-8').write('\n'.join(rv))
 
 # ---------- course info ----------
-info = anonymize(open(os.path.join(SRC, 'info.md'), encoding='utf-8').read())
+info = open(os.path.join(SRC, 'info.md'), encoding='utf-8').read()
 info = re.sub(r'^</?div dir="rtl">\s*$', '', info, flags=re.M)
+# «{s2 ۶۹:۳۸}» -> link to session 2 + play the video there; «{s2}» -> link to the session
+def info_ref(m):
+    s_, tm = en(m.group(1)), (m.group(2) or '').strip()
+    if s_ not in SESS: raise SystemExit(f'{COURSE} info: no session {s_}')
+    times = re.split(r'\s*،\s*', tm) if tm else []
+    return f'[جلسه‌ی {fa(s_)}](s{s_:02d}.md)' + ''.join(' ' + ts_link(x, s_) for x in times)
+# a bare [؟] in a line that names a session and a time opens the video there too
+def info_unclear(ln):
+    m = re.search(r'\{s(' + P + r'+) (' + TIME.pattern + r')', ln)
+    return ln.replace('[؟]', ts_link(m.group(2), en(m.group(1)), '[؟]', 'ts q')) if m else ln
+info = '\n'.join(info_unclear(l) for l in info.split('\n'))
+info = re.sub(r'\{s(' + P + r'+)([^}]*)\}', info_ref, info)
 open(os.path.join(OUT, 'info.md'), 'w', encoding='utf-8').write(info)
 rows = []
 for s_, t_ in SESS.items():
