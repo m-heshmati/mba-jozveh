@@ -31,6 +31,8 @@ theme:
     logo: material/book-open-page-variant
 nav:
   - خانه: index.md
+  - راهنمای استفاده و پخش ویدیو: guide.md
+  - "منابع: چه داریم، چه کم داریم": resources.md
   - تصمیم‌گیری برای مدیران:
       - decision/index.md
       - "جلسه ۱: مقدمه، ماتریس تصمیم، ریسک و جهل": decision/s01.md
@@ -44,6 +46,7 @@ nav:
       - واژه‌نامه‌ی مفاهیم: decision/concepts.md
       - مرور برای امتحان: decision/review.md
       - اطلاعات درس: decision/info.md
+      - منابع درس و پروژه: decision/resources.md
   - نظریه‌های سازمان و مدیریت:
       - theory/index.md
       - "جلسه ۱: معرفی درس، علم یا هنر": theory/s01.md
@@ -57,6 +60,7 @@ nav:
       - واژه‌نامه‌ی مفاهیم: theory/concepts.md
       - مرور برای امتحان: theory/review.md
       - اطلاعات درس: theory/info.md
+      - منابع درس و پروژه: theory/resources.md
   - مدیریت بازاریابی:
       - marketing/index.md
       - "جلسه ۱: مارکتینگ چیست، جوهری، برند شخصی": marketing/s01.md
@@ -71,6 +75,7 @@ nav:
       - واژه‌نامه‌ی مفاهیم: marketing/concepts.md
       - مرور برای امتحان: marketing/review.md
       - اطلاعات درس: marketing/info.md
+      - منابع درس و پروژه: marketing/resources.md
   - مدیریت استراتژیک:
       - strategic/index.md
       - "جلسه ۱: سیر تکامل برنامه‌ریزی، گرایش‌ها": strategic/s01.md
@@ -83,6 +88,7 @@ nav:
       - واژه‌نامه‌ی مفاهیم: strategic/concepts.md
       - مرور برای امتحان: strategic/review.md
       - اطلاعات درس: strategic/info.md
+      - منابع درس و پروژه: strategic/resources.md
 plugins:
   - search:
       separator: '[\s\-،.؛:()«»]+'
@@ -96,4 +102,4 @@ markdown_extensions:
       permalink: false
       toc_depth: 3
 extra_css: [assets/extra.css]
-extra_javascript: [assets/video.js]
+extra_javascript: [assets/video.js, assets/report.js]
